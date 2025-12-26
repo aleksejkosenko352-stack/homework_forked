@@ -1,125 +1,130 @@
-def createMatrix(V, G):
-     matrix = []
-
-     for i in range(0, V):
-         matrix.append([])
-         for j in range(0, V):
-             matrix[i].append(0)
-
-     for i in range(0, len(G)):
-         matrix[G[i][0]][G[i][1]] = G[i][2]
-         matrix[G[i][1]][G[i][0]] = G[i][2]
-     return matrix
-
-#Алгоритм Прима
-def primAlgorithm(V, G):
-     matrix = createMatrix(V, G)
-     vertex = 0
-     minimumWeightWay = []
-     edges = []
-     visited = []
-     minEdge = [None, None, float('inf')]
-
-     while len(minimumWeightWay) != V - 1:
-         visited.append(vertex)
-
-         for r in range(0, V):
-             if matrix[vertex][r] != 0:
-                 edges.append([vertex, r, matrix[vertex][r]])
-
-         for e in range(0, len(edges)):
-             if edges[e][2] < minEdge[2] and edges[e][1] not in visited:
-                 minEdge = edges[e]
-
-         edges.remove(minEdge)
-
-         minimumWeightWay.append(minEdge)
-
-         vertex = minEdge[1]
-         minEdge = [None, None, float('inf')]
-
-     return minimumWeightWay
-
-graph = [
-     [0, 1, 8],
-     [0, 3, 8],
-     [0, 4, 7],
-     [1, 2, 2],
-     [1, 5, 1],
-     [2, 5, 9],
-     [2, 7, 1],
-     [3, 4, 9],
-     [3, 6, 6],
-     [4, 6, 7],
-     [4, 7, 10],
-     [5, 7, 6],
-     [6, 7, 2]
- ]
-print("Minimal weight spanning of Prim's algorithm: ")
-print(primAlgorithm(8, graph))
+from typing import List, Tuple
+import heapq
 
 
+# ---------- Utility ----------
+def validate_graph(V: int, edges: List[Tuple[int, int, int]]):
+    if V <= 0:
+        raise ValueError("Number of vertices must be positive")
+
+    for u, v, w in edges:
+        if not (0 <= u < V and 0 <= v < V):
+            raise ValueError("Vertex index out of range")
+        if w <= 0:
+            raise ValueError("Edge weight must be positive")
+
+
+# ---------- Prim Algorithm ----------
+def prim_algorithm(V: int, edges: List[Tuple[int, int, int]]):
+    validate_graph(V, edges)
+
+    adj = [[] for _ in range(V)]
+    for u, v, w in edges:
+        adj[u].append((w, v))
+        adj[v].append((w, u))
+
+    visited = set()
+    mst = []
+    min_heap = [(0, 0, -1)]  # (weight, vertex, parent)
+
+    while min_heap and len(visited) < V:
+        weight, vertex, parent = heapq.heappop(min_heap)
+
+        if vertex in visited:
+            continue
+
+        visited.add(vertex)
+        if parent != -1:
+            mst.append((parent, vertex, weight))
+
+        for w, next_v in adj[vertex]:
+            if next_v not in visited:
+                heapq.heappush(min_heap, (w, next_v, vertex))
+
+    if len(mst) != V - 1:
+        raise ValueError("Graph is not connected")
+
+    return mst
+
+
+# ---------- Kruskal Algorithm ----------
 class Graph:
-     def __init__(self, vertices):
-         self.V = vertices
-         self.graph = []
+    def __init__(self, vertices: int):
+        self.V = vertices
+        self.edges: List[Tuple[int, int, int]] = []
 
-     def addEdge(self, u, v, w):
-         self.graph.append([u, v, w])
+    def add_edge(self, u: int, v: int, w: int):
+        self.edges.append((u, v, w))
 
-     def find(self, parent, i):
-         if parent[i] == i:
-             return i
-         return self.find(parent, parent[i])
+    def find(self, parent, i):
+        if parent[i] != i:
+            parent[i] = self.find(parent, parent[i])
+        return parent[i]
 
-     def union(self, parent, rank, x, y):
-         xRoot = self.find(parent, x)
-         yRoot = self.find(parent, y)
-         if rank[xRoot] < rank[yRoot]:
-             parent[xRoot] = yRoot
-         elif rank[xRoot] > rank[yRoot]:
-             parent[yRoot] = xRoot
-         else:
-             parent[yRoot] = xRoot
-             rank[xRoot] += 1
+    def union(self, parent, rank, x, y):
+        x_root = self.find(parent, x)
+        y_root = self.find(parent, y)
 
-    #Алгоритм Крускала
-     def kruskalAlgorithm(self):
-         result = []
-         i, e = 0, 0
-         self.graph = sorted(self.graph, key=lambda item: item[2])
-         parent = []
-         rank = []
-         for node in range(self.V):
-             parent.append(node)
-             rank.append(0)
-         while e < self.V - 1:
-             u, v, w = self.graph[i]
-             i = i + 1
-             x = self.find(parent, u)
-             y = self.find(parent, v)
-             if x != y:
-                 e = e + 1
-                 result.append([u, v, w])
-                 self.union(parent, rank, x, y)
-         print("\nMinimal weight spanning of Kruskal's algorithm: ")
-         print("Vertex 'A'   Vertex 'B'  Weight")
-         for u, v, weight in result:
-             print("%5d %9d %10d" % (u, v, weight))
+        if x_root == y_root:
+            return
+
+        if rank[x_root] < rank[y_root]:
+            parent[x_root] = y_root
+        elif rank[x_root] > rank[y_root]:
+            parent[y_root] = x_root
+        else:
+            parent[y_root] = x_root
+            rank[x_root] += 1
+
+    def kruskal_algorithm(self):
+        validate_graph(self.V, self.edges)
+
+        result = []
+        self.edges.sort(key=lambda x: x[2])
+
+        parent = [i for i in range(self.V)]
+        rank = [0] * self.V
+
+        for u, v, w in self.edges:
+            x = self.find(parent, u)
+            y = self.find(parent, v)
+
+            if x != y:
+                result.append((u, v, w))
+                self.union(parent, rank, x, y)
+
+            if len(result) == self.V - 1:
+                break
+
+        if len(result) != self.V - 1:
+            raise ValueError("Graph is not connected")
+
+        return result
 
 
-graph = Graph(8)
-graph.addEdge(0, 1, 8)
-graph.addEdge(0, 3, 8)
-graph.addEdge(0, 4, 7)
-graph.addEdge(1, 2, 2)
-graph.addEdge(1, 5, 1)
-graph.addEdge(2, 5, 9)
-graph.addEdge(2, 7, 1)
-graph.addEdge(3, 4, 9)
-graph.addEdge(3, 6, 6)
-graph.addEdge(4, 6, 7)
-graph.addEdge(4, 7, 10)
-graph.addEdge(5, 7, 6)
-graph.addEdge(6, 7, 2)
-graph.kruskalAlgorithm() 
+# ---------- Test Data ----------
+graph_data = [
+    (0, 1, 8),
+    (0, 3, 8),
+    (0, 4, 7),
+    (1, 2, 2),
+    (1, 5, 1),
+    (2, 5, 9),
+    (2, 7, 1),
+    (3, 4, 9),
+    (3, 6, 6),
+    (4, 6, 7),
+    (4, 7, 10),
+    (5, 7, 6),
+    (6, 7, 2),
+]
+
+print("Prim's Minimum Spanning Tree:")
+print(prim_algorithm(8, graph_data))
+
+g = Graph(8)
+for edge in graph_data:
+    g.add_edge(*edge)
+
+print("\nKruskal's Minimum Spanning Tree:")
+print(g.kruskal_algorithm())
